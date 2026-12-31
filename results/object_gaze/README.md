@@ -16,6 +16,9 @@ As of 2026-11-12, branch `feat/object-gaze-metrics`.
 | `play_comparison.csv` | avatar and gaze statistics per group (mean, sd), lane shares, gaze row offset to the avatar | `scripts/object_gaze_report.py` |
 | `gaze_heatmaps.png`, `gaze_grid.csv` | gaze time per location: humans per pixel and on the grid (mean over trials), agent on the grid once `agent/*play_stats*.csv` exist | `scripts/object_gaze_report.py` |
 
+The report files directly in this folder are from November 2026. Newer reports are written to
+`reports/<date>-<time>/` with the same file names, earlier ones are never overwritten.
+
 Method: `embodied/core/object_gaze.py` (object shares) and `embodied/core/play_stats.py`
 (avatar/gaze). Everything is time-weighted (agent: emulator frames of 50 ms, humans: duration(ms)
 per frame) and measured on the agent's vision grid (5x5 squares of 40x52 px).

@@ -31,7 +31,8 @@ def main():
   parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
   parser.add_argument('--game-dir', default='data/Atari-HEAD/asterix_raw/asterix')
   parser.add_argument('--game', default='asterix')
-  parser.add_argument('--out', default='human_object_gaze.csv')
+  parser.add_argument('--out', default='human_object_gaze.csv',
+                      help='new CSV file, an existing one is never overwritten')
   parser.add_argument('--size', type=int, nargs=2, default=(96, 96))
   parser.add_argument('--square', type=int, nargs=2, default=(24, 24))
   parser.add_argument('--count', type=int, nargs=2, default=(5, 5))
@@ -41,6 +42,8 @@ def main():
   parser.add_argument('--max-score', type=float, default=0,
                       help='cut each trial before its score exceeds this (0 = no cut)')
   args = parser.parse_args()
+  if pathlib.Path(args.out).exists():
+    parser.error(f'{args.out} already exists, choose another --out')
 
   game_dir = pathlib.Path(args.game_dir)
   names = sorted(p.stem for p in game_dir.glob('*.txt') if (game_dir / p.stem).is_dir())
@@ -57,7 +60,7 @@ def main():
 
   keys = ['trial', 'subject', 'score', 'game_frames', 'minutes', 'frames', 'skipped_frames'] + [
       f'{col}/{c}' for c in objects.CATEGORIES for col in COLUMNS]
-  with open(args.out, 'w', newline='') as f:
+  with open(args.out, 'x', newline='') as f:
     writer = csv.DictWriter(f, keys)
     writer.writeheader()
     writer.writerows(rows)

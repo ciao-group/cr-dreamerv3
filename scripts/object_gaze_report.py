@@ -1,6 +1,8 @@
 """Comparison table and gaze heatmaps of humans and agent.
 
-Reads the CSVs in results/object_gaze (see its README) and writes there:
+Reads the CSVs in results/object_gaze (see its README) and writes to a new
+folder results/object_gaze/reports/<date>-<time>, so earlier reports are never
+overwritten:
 
   comparison.csv     one row per group (human cut, agent seed, agent mean)
                      and category: share of time looked at (grid), chance,
@@ -15,6 +17,7 @@ Reads the CSVs in results/object_gaze (see its README) and writes there:
 
 import argparse
 import csv
+import datetime
 import glob
 import pathlib
 import sys
@@ -105,6 +108,8 @@ def main():
   args = parser.parse_args()
   res = pathlib.Path(args.results)
   grid = object_gaze.Grid(tuple(args.size), tuple(args.square), tuple(args.count))
+  out = res / 'reports' / datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+  out.mkdir(parents=True, exist_ok=False)
 
   # Comparison table.
   table = []
@@ -116,11 +121,11 @@ def main():
     table += group_rows(f'agent_{path.stem}', read_csv(path))
   if agent_paths:
     table += group_rows('agent_all_seeds', [r for p in agent_paths for r in read_csv(p)])
-  with open(res / 'comparison.csv', 'w', newline='') as f:
+  with open(out / 'comparison.csv', 'w', newline='') as f:
     writer = csv.DictWriter(f, list(table[0]))
     writer.writeheader()
     writer.writerows({k: (f'{v:.4f}' if isinstance(v, float) else v) for k, v in r.items()} for r in table)
-  print(f'Wrote {res / "comparison.csv"}')
+  print(f'Wrote {out / "comparison.csv"}')
 
   # Avatar and gaze statistics.
   keys = ['score', 'minutes', 'avatar_x_mean', 'avatar_x_sd', 'lane_changes_per_min', 'avatar_x_speed',
@@ -132,7 +137,7 @@ def main():
   groups += [(f'agent_{p.stem.replace("_play_stats", "")}', read_csv(p)) for p in play_paths]
   if play_paths:
     groups.append(('agent_all_seeds', [r for p in play_paths for r in read_csv(p)]))
-  with open(res / 'play_comparison.csv', 'w', newline='') as f:
+  with open(out / 'play_comparison.csv', 'w', newline='') as f:
     writer = csv.writer(f)
     lanes = [k for k in groups[0][1][0] if k.startswith('lane/')]
     drow = [k for k in groups[0][1][0] if k.startswith('gaze_avatar_drow/')]
@@ -145,7 +150,7 @@ def main():
         line += [f'{v.mean():.4f}', f'{v.std():.4f}']
       line += [f'{column(rows, k).mean():.4f}' for k in lanes + drow]
       writer.writerow(line)
-  print(f'Wrote {res / "play_comparison.csv"}')
+  print(f'Wrote {out / "play_comparison.csv"}')
 
   # Heatmaps.
   import matplotlib
@@ -165,14 +170,14 @@ def main():
     shares, n = grid_mean(seeds)
     maps.append((f'Agent, all seeds\n({n} episodes)', grid_image(shares, grid), shares))
 
-  with open(res / 'gaze_grid.csv', 'w', newline='') as f:
+  with open(out / 'gaze_grid.csv', 'w', newline='') as f:
     writer = csv.writer(f)
     writer.writerow(['map', 'square', 'row', 'col', 'share'])
     for title, _, shares in maps:
       if shares is not None:
         for k, v in enumerate(shares):
           writer.writerow([title.replace('\n', ' '), k, k // grid.count[0], k % grid.count[0], f'{v:.5f}'])
-  print(f'Wrote {res / "gaze_grid.csv"}')
+  print(f'Wrote {out / "gaze_grid.csv"}')
 
   fig, axes = plt.subplots(1, len(maps), figsize=(3.2 * len(maps), 5.0), squeeze=False)
   extent = (0, object_gaze.SCREEN[0], object_gaze.SCREEN[1], 0)
@@ -195,8 +200,8 @@ def main():
   fig.suptitle('Gaze time per location\nNumbers: % of time per grid square; grid maps share one colour scale; dashed: playfield',
                fontsize=9)
   fig.tight_layout(rect=(0, 0, 1, 0.94))
-  fig.savefig(res / 'gaze_heatmaps.png', dpi=150)
-  print(f'Wrote {res / "gaze_heatmaps.png"}')
+  fig.savefig(out / 'gaze_heatmaps.png', dpi=150)
+  print(f'Wrote {out / "gaze_heatmaps.png"}')
 
 
 if __name__ == '__main__':
