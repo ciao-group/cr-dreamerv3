@@ -33,8 +33,9 @@
 #   --dry-run          print the command instead of running it
 #
 # Results: <workspace>/<game>/vision_grid/<model>/eval_objects/seed<N>/
-# agent_object_gaze.csv. Only agent.pkl of the checkpoint is copied there,
-# the training run is not touched.
+# step<checkpoint step>_<date>-<time>/agent_object_gaze.csv. Each eval creates a
+# new folder, earlier evals are never overwritten. Only agent.pkl of the
+# checkpoint is copied there, the training run is not touched.
 
 # sbatch runs a copy of this script, so the repo path is not taken from $0.
 REPO_DIR=$HOME/cr-dreamerv3

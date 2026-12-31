@@ -8,6 +8,10 @@ then the gaze heatmap on the grid per run. Only uses the standard library.
   python3 scripts/vision_grid/summarize_evals.py \
       /sc/projects/sci-ebel/chair/Martin/CR-Atari_Logs/asterix/vision_grid/grid5x5_square24x24_EMMA_foveated_effort?*/eval_objects/seed0
 
+A seed directory stands for all its evals: the subfolders step<N>_<time> and,
+from before evals had their own folder, the files directly in it. A single
+subfolder can be given as well.
+
 As reference the humans (Atari-HEAD, cut after 5000 frames) and the first
 agent eval of seed0 (checkpoint 32.9M) from results/object_gaze are printed
 first, unless --no-reference is given.
@@ -70,22 +74,34 @@ def fmt(value, width, digits=1, scale=1.0):
   return f'{value * scale:{width}.{digits}f}'
 
 
+def eval_dirs(path):
+  """All evals of a seed directory, oldest first, or path itself."""
+  subdirs = [p for p in path.glob('step*_*') if p.is_dir()]
+  subdirs.sort(key=lambda p: p.name.split('_', 1)[1])
+  if (path / 'agent_play_stats.csv').exists() or not subdirs:
+    return [path, *subdirs]
+  return subdirs
+
+
 def run_name(path):
-  # .../<model>/eval_objects/seed0 -> <model suffix>/seed0
+  # .../<model>/eval_objects/seed0[/step<N>_<time>]
+  # -> <model suffix>/seed0[/step<N>_<time>]
   parts = path.parts
-  model = parts[-3] if len(parts) >= 3 else path.name
-  model = model.replace('grid5x5_square24x24_EMMA_foveated_', '')
-  return f'{model}/{path.name}'
+  if 'eval_objects' not in parts[1:]:
+    return path.name
+  i = parts.index('eval_objects', 1)
+  model = parts[i - 1].replace('grid5x5_square24x24_EMMA_foveated_', '')
+  return '/'.join((model, *parts[i + 1:]))
 
 
-def table_row(name, play, gaze):
+def table_row(name, play, gaze, width):
   step = mean(play, 'checkpoint_step')
   ratios = []
   for c in CATEGORIES:
     looked = mean(gaze, f'looked_at_grid/{c}')
     chance = mean(gaze, f'chance_grid/{c}')
     ratios.append(looked / chance if looked is not None and chance else None)
-  return (f'{name[:34]:34} {len(play):3d} {fmt(step, 5, 1, 1e-6)} '
+  return (f'{name:{width}} {len(play):3d} {fmt(step, 5, 1, 1e-6)} '
           f"{fmt(mean(play, 'score'), 6, 0)} {fmt(mean(play, 'minutes'), 4, 1)} "
           f"{fmt(mean(play, 'gaze_cell/12'), 6, 1, 100)} "
           f"{fmt(mean(play, 'gaze_entropy'), 4, 2)} "
@@ -121,7 +137,7 @@ def main():
         groups.append((name, play, read_csv(gaze_path)))
       else:
         print(f'(reference missing: {play_path})')
-  for path in args.evals:
+  for path in [d for p in args.evals for d in eval_dirs(p)]:
     play = read_csv(path / 'agent_play_stats.csv')
     if not play:
       print(f'(no agent_play_stats.csv in {path})')
@@ -130,11 +146,12 @@ def main():
   if not groups:
     return
 
-  print(f"{'run':34} {'n':>3} {'step':>5} {'score':>6} {'min':>4} {'centre':>6} "
+  width = max(len(name) for name, _, _ in groups)
+  print(f"{'run':{width}} {'n':>3} {'step':>5} {'score':>6} {'min':>4} {'centre':>6} "
         f"{'ent':>4} {'sw/s':>4} {'dwell':>5} {'same':>4} {'near':>4} {'dist':>4}  "
         + ' '.join(c[:2].rjust(4) for c in CATEGORIES))
   for name, play, gaze in groups:
-    print(table_row(name, play, gaze))
+    print(table_row(name, play, gaze, width))
   print()
   for name, play, _ in groups:
     for line in heatmap(name, play):

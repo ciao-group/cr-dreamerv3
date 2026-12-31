@@ -118,3 +118,22 @@ def test_eval_episodes_use_gaze_of_previous_action():
   traj = episodes.done[0]['trajectory']
   assert traj['gaze'] == [7, 8]
   assert traj['frames'] == [5, 4]
+
+
+def test_new_eval_dir_never_reuses_a_folder(tmp_path, monkeypatch):
+  path = pathlib.Path(__file__).resolve().parents[2] / 'scripts/vision_grid/eval_objects.py'
+  spec = importlib.util.spec_from_file_location('eval_objects', path)
+  eval_objects = importlib.util.module_from_spec(spec)
+  spec.loader.exec_module(eval_objects)
+
+  class Clock:
+    @staticmethod
+    def now():
+      return real.datetime(2026, 12, 31, 18, 0, 0)
+
+  real = eval_objects.datetime
+  monkeypatch.setattr(eval_objects, 'datetime', type('M', (), {'datetime': Clock}))
+  out = eval_objects.new_eval_dir(tmp_path / 'seed0', 100)
+  assert out == tmp_path / 'seed0/step100_20261231-180000'
+  with pytest.raises(FileExistsError):
+    eval_objects.new_eval_dir(tmp_path / 'seed0', 100)
